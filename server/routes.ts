@@ -440,24 +440,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       console.log('📧 Contact form submission received');
       
+      // Check required SMTP configuration
+      const smtpHost = process.env.SMTP_HOST;
+      const smtpPort = process.env.SMTP_PORT;
+      const smtpUser = process.env.SMTP_USER;
+      const smtpPass = process.env.SMTP_PASS;
+      
+      if (!smtpHost || !smtpPort || !smtpUser || !smtpPass) {
+        console.error('❌ SMTP configuration missing');
+        return res.status(500).json({ 
+          message: "La configuration email n'est pas complète. Veuillez contacter l'administrateur." 
+        });
+      }
+      
       // Validate the request body
       const validatedData = contactMessageSchema.parse(req.body);
       
-      // Create transporter with Infomaniak SMTP settings
+      // Create transporter with SMTP settings
+      const port = parseInt(smtpPort);
       const transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST || "mail.infomaniak.com",
-        port: parseInt(process.env.SMTP_PORT || "465"),
-        secure: true, // Use SSL
+        host: smtpHost,
+        port: port,
+        secure: port === 465, // Use SSL for port 465
         auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASS,
+          user: smtpUser,
+          pass: smtpPass,
         },
       });
       
       // Email content
+      const contactEmail = process.env.CONTACT_EMAIL || smtpUser;
       const mailOptions = {
-        from: `"Calendrier de Riḍván" <${process.env.SMTP_USER}>`,
-        to: process.env.CONTACT_EMAIL || process.env.SMTP_USER,
+        from: `"Calendrier de Riḍván" <${smtpUser}>`,
+        to: contactEmail,
         replyTo: validatedData.email,
         subject: `[Contact] ${validatedData.subject}`,
         html: `

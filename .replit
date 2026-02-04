@@ -44,8 +44,3 @@ waitForPort = 5000
 [userenv]
 
 [userenv.shared]
-SMTP_HOST = "mail.infomaniak.com"
-SMTP_PORT = "465"
-SMTP_USER = "lesamisdesbouclesdeseine@etik.com"
-SMTP_PASS = "Bouclesdeseine@78"
-CONTACT_EMAIL = "lesamisdesbouclesdeseine@etik.com"
