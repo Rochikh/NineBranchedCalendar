@@ -44,3 +44,6 @@ waitForPort = 5000
 [userenv]
 
 [userenv.shared]
+
+[agent]
+integrations = ["resend:1.0.0"]

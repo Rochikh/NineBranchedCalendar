@@ -11,7 +11,49 @@ import { ZodError } from "zod";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import express from "express";
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
+
+// Resend integration - get credentials from Replit connector
+let connectionSettings: any;
+
+async function getResendCredentials() {
+  const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
+  const xReplitToken = process.env.REPL_IDENTITY 
+    ? 'repl ' + process.env.REPL_IDENTITY 
+    : process.env.WEB_REPL_RENEWAL 
+    ? 'depl ' + process.env.WEB_REPL_RENEWAL 
+    : null;
+
+  if (!xReplitToken) {
+    throw new Error('X_REPLIT_TOKEN not found for repl/depl');
+  }
+
+  connectionSettings = await fetch(
+    'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=resend',
+    {
+      headers: {
+        'Accept': 'application/json',
+        'X_REPLIT_TOKEN': xReplitToken
+      }
+    }
+  ).then(res => res.json()).then(data => data.items?.[0]);
+
+  if (!connectionSettings || (!connectionSettings.settings.api_key)) {
+    throw new Error('Resend not connected');
+  }
+  return {
+    apiKey: connectionSettings.settings.api_key, 
+    fromEmail: connectionSettings.settings.from_email
+  };
+}
+
+async function getResendClient() {
+  const { apiKey, fromEmail } = await getResendCredentials();
+  return {
+    client: new Resend(apiKey),
+    fromEmail
+  };
+}
 
 // Extend express-session declarations to include token
 declare module 'express-session' {
@@ -435,59 +477,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Contact form route - Send email
+  // Contact form route - Send email using Resend
   app.post("/api/contact", async (req, res) => {
     try {
       console.log('📧 Contact form submission received');
       
-      // Check required SMTP configuration
-      const smtpHost = process.env.SMTP_HOST;
-      const smtpPort = process.env.SMTP_PORT;
-      const smtpUser = process.env.SMTP_USER;
-      const smtpPass = process.env.SMTP_PASS;
-      
-      if (!smtpHost || !smtpPort || !smtpUser || !smtpPass) {
-        console.error('❌ SMTP configuration missing');
-        return res.status(500).json({ 
-          message: "La configuration email n'est pas complète. Veuillez contacter l'administrateur." 
-        });
-      }
-      
       // Validate the request body
       const validatedData = contactMessageSchema.parse(req.body);
       
-      // Create transporter with SMTP settings
-      const port = parseInt(smtpPort);
-      const transporter = nodemailer.createTransport({
-        host: smtpHost,
-        port: port,
-        secure: port === 465, // Use SSL for port 465, STARTTLS for 587
-        auth: {
-          user: smtpUser,
-          pass: smtpPass,
-        },
-        tls: {
-          rejectUnauthorized: false // Accept self-signed certificates
-        },
-        debug: true,
-        logger: true
-      });
+      // Get Resend client
+      const { client: resend, fromEmail } = await getResendClient();
+      const contactEmail = process.env.CONTACT_EMAIL || 'lesamisdesbouclesdeseine@etik.com';
       
-      // Verify connection before sending
-      try {
-        await transporter.verify();
-        console.log('✅ SMTP connection verified successfully');
-      } catch (verifyError: any) {
-        console.error('❌ SMTP verification failed:', verifyError.message);
-        return res.status(500).json({ 
-          message: "Impossible de se connecter au serveur email. Vérifiez les identifiants SMTP." 
-        });
-      }
+      console.log('📤 Sending email via Resend to:', contactEmail);
       
-      // Email content
-      const contactEmail = process.env.CONTACT_EMAIL || smtpUser;
-      const mailOptions = {
-        from: `"Calendrier de Riḍván" <${smtpUser}>`,
+      // Send email via Resend
+      const { data, error } = await resend.emails.send({
+        from: fromEmail || 'onboarding@resend.dev',
         to: contactEmail,
         replyTo: validatedData.email,
         subject: `[Contact] ${validatedData.subject}`,
@@ -500,21 +506,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           <h3>Message:</h3>
           <p>${validatedData.message.replace(/\n/g, '<br>')}</p>
         `,
-        text: `
-Nouveau message de contact
-
-Nom: ${validatedData.name}
-Email: ${validatedData.email}
-Sujet: ${validatedData.subject}
-
-Message:
-${validatedData.message}
-        `,
-      };
+      });
       
-      // Send email
-      await transporter.sendMail(mailOptions);
-      console.log('✅ Contact email sent successfully');
+      if (error) {
+        console.error('❌ Resend error:', error);
+        return res.status(500).json({ 
+          message: "Erreur lors de l'envoi du message. Veuillez réessayer plus tard." 
+        });
+      }
+      
+      console.log('✅ Contact email sent successfully via Resend:', data);
       
       return res.status(200).json({ message: "Message envoyé avec succès" });
     } catch (error: any) {
