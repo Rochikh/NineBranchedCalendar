@@ -461,12 +461,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const transporter = nodemailer.createTransport({
         host: smtpHost,
         port: port,
-        secure: port === 465, // Use SSL for port 465
+        secure: port === 465, // Use SSL for port 465, STARTTLS for 587
         auth: {
           user: smtpUser,
           pass: smtpPass,
         },
+        tls: {
+          rejectUnauthorized: false // Accept self-signed certificates
+        },
+        debug: true,
+        logger: true
       });
+      
+      // Verify connection before sending
+      try {
+        await transporter.verify();
+        console.log('✅ SMTP connection verified successfully');
+      } catch (verifyError: any) {
+        console.error('❌ SMTP verification failed:', verifyError.message);
+        return res.status(500).json({ 
+          message: "Impossible de se connecter au serveur email. Vérifiez les identifiants SMTP." 
+        });
+      }
       
       // Email content
       const contactEmail = process.env.CONTACT_EMAIL || smtpUser;
