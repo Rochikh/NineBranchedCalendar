@@ -121,3 +121,13 @@ export const contentDataSchema = z.union([
 ]);
 
 export type ContentData = z.infer<typeof contentDataSchema>;
+
+// Contact message schema for form validation
+export const contactMessageSchema = z.object({
+  name: z.string().min(1, "Le nom est requis"),
+  email: z.string().email("Adresse email invalide"),
+  subject: z.string().min(1, "Le sujet est requis"),
+  message: z.string().min(10, "Le message doit contenir au moins 10 caractères"),
+});
+
+export type ContactMessage = z.infer<typeof contactMessageSchema>;
