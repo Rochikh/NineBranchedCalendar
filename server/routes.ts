@@ -2,7 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { randomBytes } from "crypto";
-import { contentDataSchema, contentTypeSchema, insertContentSchema, insertSettingsSchema } from "@shared/schema";
+import { contentDataSchema, contentTypeSchema, insertContentSchema, insertSettingsSchema, contactMessageSchema } from "@shared/schema";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { pool } from "./db";
@@ -11,6 +11,7 @@ import { ZodError } from "zod";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import express from "express";
+import nodemailer from "nodemailer";
 
 // Extend express-session declarations to include token
 declare module 'express-session' {
@@ -431,6 +432,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error(`Delete content error for day ${req.params.day}:`, error);
       return res.status(500).json({ message: "Error deleting content" });
+    }
+  });
+
+  // Contact form route - Send email
+  app.post("/api/contact", async (req, res) => {
+    try {
+      console.log('📧 Contact form submission received');
+      
+      // Validate the request body
+      const validatedData = contactMessageSchema.parse(req.body);
+      
+      // Create transporter with Infomaniak SMTP settings
+      const transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST || "mail.infomaniak.com",
+        port: parseInt(process.env.SMTP_PORT || "465"),
+        secure: true, // Use SSL
+        auth: {
+          user: process.env.SMTP_USER,
+          pass: process.env.SMTP_PASS,
+        },
+      });
+      
+      // Email content
+      const mailOptions = {
+        from: `"Calendrier de Riḍván" <${process.env.SMTP_USER}>`,
+        to: process.env.CONTACT_EMAIL || process.env.SMTP_USER,
+        replyTo: validatedData.email,
+        subject: `[Contact] ${validatedData.subject}`,
+        html: `
+          <h2>Nouveau message de contact</h2>
+          <p><strong>Nom:</strong> ${validatedData.name}</p>
+          <p><strong>Email:</strong> ${validatedData.email}</p>
+          <p><strong>Sujet:</strong> ${validatedData.subject}</p>
+          <hr>
+          <h3>Message:</h3>
+          <p>${validatedData.message.replace(/\n/g, '<br>')}</p>
+        `,
+        text: `
+Nouveau message de contact
+
+Nom: ${validatedData.name}
+Email: ${validatedData.email}
+Sujet: ${validatedData.subject}
+
+Message:
+${validatedData.message}
+        `,
+      };
+      
+      // Send email
+      await transporter.sendMail(mailOptions);
+      console.log('✅ Contact email sent successfully');
+      
+      return res.status(200).json({ message: "Message envoyé avec succès" });
+    } catch (error: any) {
+      console.error('❌ Contact form error:', error);
+      
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          message: "Données invalides", 
+          errors: error.errors 
+        });
+      }
+      
+      return res.status(500).json({ 
+        message: "Erreur lors de l'envoi du message. Veuillez réessayer plus tard." 
+      });
     }
   });
 

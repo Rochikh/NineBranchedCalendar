@@ -3,11 +3,14 @@ import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import StarGrid from "@/components/StarGrid";
 import ContentModal from "@/components/ContentModal";
+import ContactForm from "@/components/ContactForm";
 import { Settings, Content } from "@shared/schema";
 import { useAuth } from "@/contexts/AuthContext";
+import { Mail } from "lucide-react";
 
 export default function Home() {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isContactFormOpen, setIsContactFormOpen] = useState(false);
   const [currentDay, setCurrentDay] = useState<number | null>(null);
   const [currentContent, setCurrentContent] = useState<Content | null>(null);
   
@@ -218,13 +221,23 @@ export default function Home() {
           )}
         </main>
         
-        {/* Footer with Admin Link - visible only for logged in admins */}
+        {/* Footer with Contact button and Admin Link */}
         <footer className="relative z-10 p-4 text-center">
-          {isLoggedIn && (
-            <a href="/admin" className="text-white opacity-60 hover:opacity-100 text-sm font-[Inter] transition-opacity duration-300">
-              Administrator Access
-            </a>
-          )}
+          <div className="flex flex-col items-center gap-4">
+            <button
+              onClick={() => setIsContactFormOpen(true)}
+              className="flex items-center gap-2 px-6 py-3 bg-white bg-opacity-20 hover:bg-opacity-30 text-white rounded-full font-[Inter] transition-all duration-300 backdrop-blur-sm border border-white border-opacity-30"
+            >
+              <Mail className="w-5 h-5" />
+              Nous contacter
+            </button>
+            
+            {isLoggedIn && (
+              <a href="/admin" className="text-white opacity-60 hover:opacity-100 text-sm font-[Inter] transition-opacity duration-300">
+                Administrator Access
+              </a>
+            )}
+          </div>
         </footer>
       </div>
       
@@ -269,6 +282,13 @@ export default function Home() {
           </div>
         )
       )}
+
+      {/* Contact Form Modal */}
+      <ContactForm 
+        isOpen={isContactFormOpen}
+        onClose={() => setIsContactFormOpen(false)}
+        titleColor={titleColor}
+      />
 
       {/* Add twinkle animation */}
       <style>{`
