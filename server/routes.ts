@@ -453,19 +453,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      console.log('📤 Sending email via SMTP (smtp.infomaniak.com:587) to:', contactEmail);
+      console.log('📤 SMTP config:', { host: 'smtp.infomaniak.com', port: 465, user: smtpUser, passLength: smtpPass.length, passFirst3: smtpPass.substring(0, 3) });
       
       const transporter = nodemailer.createTransport({
         host: 'smtp.infomaniak.com',
-        port: 587,
-        secure: false,
+        port: 465,
+        secure: true,
         auth: {
           user: smtpUser,
           pass: smtpPass,
         },
-        tls: {
-          rejectUnauthorized: false,
-        },
+        authMethod: 'LOGIN',
       });
       
       await transporter.sendMail({
