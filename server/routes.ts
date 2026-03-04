@@ -11,7 +11,7 @@ import { ZodError } from "zod";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import express from "express";
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 
 // Extend express-session declarations to include token
 declare module 'express-session' {
