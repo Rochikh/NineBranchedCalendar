@@ -11,49 +11,7 @@ import { ZodError } from "zod";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import express from "express";
-import { Resend } from "resend";
-
-// Resend integration - get credentials from Replit connector
-let connectionSettings: any;
-
-async function getResendCredentials() {
-  const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
-  const xReplitToken = process.env.REPL_IDENTITY 
-    ? 'repl ' + process.env.REPL_IDENTITY 
-    : process.env.WEB_REPL_RENEWAL 
-    ? 'depl ' + process.env.WEB_REPL_RENEWAL 
-    : null;
-
-  if (!xReplitToken) {
-    throw new Error('X_REPLIT_TOKEN not found for repl/depl');
-  }
-
-  connectionSettings = await fetch(
-    'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=resend',
-    {
-      headers: {
-        'Accept': 'application/json',
-        'X_REPLIT_TOKEN': xReplitToken
-      }
-    }
-  ).then(res => res.json()).then(data => data.items?.[0]);
-
-  if (!connectionSettings || (!connectionSettings.settings.api_key)) {
-    throw new Error('Resend not connected');
-  }
-  return {
-    apiKey: connectionSettings.settings.api_key, 
-    fromEmail: connectionSettings.settings.from_email
-  };
-}
-
-async function getResendClient() {
-  const { apiKey, fromEmail } = await getResendCredentials();
-  return {
-    client: new Resend(apiKey),
-    fromEmail
-  };
-}
+import nodemailer from "nodemailer";
 
 // Extend express-session declarations to include token
 declare module 'express-session' {
@@ -477,23 +435,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Contact form route - Send email using Resend
+  // Contact form route - Send email using SMTP (Infomaniak)
   app.post("/api/contact", async (req, res) => {
     try {
       console.log('📧 Contact form submission received');
       
-      // Validate the request body
       const validatedData = contactMessageSchema.parse(req.body);
       
-      // Get Resend client
-      const { client: resend, fromEmail } = await getResendClient();
+      const smtpUser = process.env.SMTP_USER || 'lesamisdesbouclesdeseine@etik.com';
+      const smtpPass = process.env.SMTP_PASS;
       const contactEmail = process.env.CONTACT_EMAIL || 'lesamisdesbouclesdeseine@etik.com';
       
-      console.log('📤 Sending email via Resend to:', contactEmail);
+      if (!smtpPass) {
+        console.error('❌ SMTP_PASS not configured');
+        return res.status(500).json({ 
+          message: "Configuration email manquante. Contactez l'administrateur." 
+        });
+      }
       
-      // Send email via Resend
-      const { data, error } = await resend.emails.send({
-        from: fromEmail || 'onboarding@resend.dev',
+      console.log('📤 Sending email via SMTP (smtp.infomaniak.com:587) to:', contactEmail);
+      
+      const transporter = nodemailer.createTransport({
+        host: 'smtp.infomaniak.com',
+        port: 587,
+        secure: false,
+        auth: {
+          user: smtpUser,
+          pass: smtpPass,
+        },
+        tls: {
+          rejectUnauthorized: false,
+        },
+      });
+      
+      await transporter.sendMail({
+        from: `"Calendrier Riḍván" <${smtpUser}>`,
         to: contactEmail,
         replyTo: validatedData.email,
         subject: `[Contact] ${validatedData.subject}`,
@@ -508,14 +484,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         `,
       });
       
-      if (error) {
-        console.error('❌ Resend error:', error);
-        return res.status(500).json({ 
-          message: "Erreur lors de l'envoi du message. Veuillez réessayer plus tard." 
-        });
-      }
-      
-      console.log('✅ Contact email sent successfully via Resend:', data);
+      console.log('✅ Contact email sent successfully via SMTP');
       
       return res.status(200).json({ message: "Message envoyé avec succès" });
     } catch (error: any) {
