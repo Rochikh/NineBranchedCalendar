@@ -435,39 +435,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Contact form route - Send email using SMTP (Infomaniak)
+  // Contact form route - Send email using Resend
   app.post("/api/contact", async (req, res) => {
     try {
       console.log('📧 Contact form submission received');
       
       const validatedData = contactMessageSchema.parse(req.body);
       
-      const smtpUser = process.env.SMTP_USER || 'lesamisdesbouclesdeseine@etik.com';
-      const smtpPass = process.env.SMTP_PASS;
-      const contactEmail = process.env.CONTACT_EMAIL || 'lesamisdesbouclesdeseine@etik.com';
-      
-      if (!smtpPass) {
-        console.error('❌ SMTP_PASS not configured');
+      const resendApiKey = process.env.RESEND_API_KEY;
+      if (!resendApiKey) {
+        console.error('❌ RESEND_API_KEY not configured');
         return res.status(500).json({ 
           message: "Configuration email manquante. Contactez l'administrateur." 
         });
       }
       
-      console.log('📤 SMTP config:', { host: 'smtp.infomaniak.com', port: 465, user: smtpUser, passLength: smtpPass.length, passFirst3: smtpPass.substring(0, 3) });
+      const resend = new Resend(resendApiKey);
+      const contactEmail = 'rochanek@gmail.com';
       
-      const transporter = nodemailer.createTransport({
-        host: 'smtp.infomaniak.com',
-        port: 465,
-        secure: true,
-        auth: {
-          user: smtpUser,
-          pass: smtpPass,
-        },
-        authMethod: 'LOGIN',
-      });
+      console.log('📤 Sending email via Resend to:', contactEmail);
       
-      await transporter.sendMail({
-        from: `"Calendrier Riḍván" <${smtpUser}>`,
+      const { data, error } = await resend.emails.send({
+        from: 'Calendrier Riḍván <onboarding@resend.dev>',
         to: contactEmail,
         replyTo: validatedData.email,
         subject: `[Contact] ${validatedData.subject}`,
@@ -482,7 +471,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         `,
       });
       
-      console.log('✅ Contact email sent successfully via SMTP');
+      if (error) {
+        console.error('❌ Resend error:', error);
+        return res.status(500).json({ 
+          message: "Erreur lors de l'envoi du message. Veuillez réessayer plus tard." 
+        });
+      }
+      
+      console.log('✅ Contact email sent successfully via Resend:', data);
       
       return res.status(200).json({ message: "Message envoyé avec succès" });
     } catch (error: any) {
