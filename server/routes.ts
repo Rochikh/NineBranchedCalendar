@@ -451,7 +451,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const resend = new Resend(resendApiKey);
-      const contactEmail = 'rochanek@gmail.com';
+      const contactEmail = 'contact@rochane.fr';
       
       console.log('📤 Sending email via Resend to:', contactEmail);
       
