@@ -451,12 +451,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const resend = new Resend(resendApiKey);
-      const contactEmail = 'contact@rochane.fr';
+      const contactEmail = 'rochanek@gmail.com';
       
       console.log('📤 Sending email via Resend to:', contactEmail);
       
       const { data, error } = await resend.emails.send({
-        from: 'Calendrier Riḍván <onboarding@resend.dev>',
+        from: 'Calendrier Riḍván <calendrier@rochane.fr>',
         to: contactEmail,
         replyTo: validatedData.email,
         subject: `[Contact] ${validatedData.subject}`,
