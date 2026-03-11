@@ -212,12 +212,17 @@ export default function Home() {
             </div>
           ) : (
             // Afficher la grille d'étoiles uniquement lorsque les paramètres sont chargés
-            <StarGrid 
-              totalDays={totalDays} 
-              starColor={starColor} 
-              starBorderColor={starBorderColor} 
-              onStarClick={handleStarClick} 
-            />
+            <div className="flex flex-col items-center">
+              <p className="text-white text-sm font-[Inter] mb-4 opacity-70 italic text-center">
+                ✦ Cliquer sur les étoiles pour ouvrir les fenêtres d'informations ✦
+              </p>
+              <StarGrid 
+                totalDays={totalDays} 
+                starColor={starColor} 
+                starBorderColor={starBorderColor} 
+                onStarClick={handleStarClick} 
+              />
+            </div>
           )}
         </main>
         
