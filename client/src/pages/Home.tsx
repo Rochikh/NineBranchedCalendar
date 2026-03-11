@@ -198,6 +198,9 @@ export default function Home() {
               <p className="text-white font-[Inter] text-lg mt-2 opacity-80">
                 {appDescription}
               </p>
+              <p className="inline-block mt-4 px-4 py-2 bg-black bg-opacity-40 text-white text-sm font-[Inter] italic rounded-full backdrop-blur-sm border border-white border-opacity-20">
+                ✦ Cliquer sur les étoiles pour ouvrir les fenêtres d'informations ✦
+              </p>
             </>
           )}
         </header>
@@ -212,17 +215,12 @@ export default function Home() {
             </div>
           ) : (
             // Afficher la grille d'étoiles uniquement lorsque les paramètres sont chargés
-            <>
-              <p className="text-white text-sm font-[Inter] mb-4 opacity-70 italic text-center">
-                ✦ Cliquer sur les étoiles pour ouvrir les fenêtres d'informations ✦
-              </p>
-              <StarGrid 
-                totalDays={totalDays} 
-                starColor={starColor} 
-                starBorderColor={starBorderColor} 
-                onStarClick={handleStarClick} 
-              />
-            </>
+            <StarGrid 
+              totalDays={totalDays} 
+              starColor={starColor} 
+              starBorderColor={starBorderColor} 
+              onStarClick={handleStarClick} 
+            />
           )}
         </main>
         
